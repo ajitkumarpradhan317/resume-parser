@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Parser</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:820px;margin:0 auto;padding:16px;background:#f6f7f9;color:#1d2330}
+  h1{font-size:1.4rem} .card{background:#fff;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0001}
+  input,button{font:inherit;padding:9px;border-radius:8px;border:1px solid #ccd}
+  button{background:#2563eb;color:#fff;border:0;cursor:pointer}
+  .row{display:flex;gap:8px;flex-wrap:wrap} .row input{flex:1;min-width:140px}
+  .tag{display:inline-block;background:#e8eefc;color:#1e40af;border-radius:12px;padding:2px 9px;margin:2px;font-size:.8rem}
+  small{color:#667}
+</style>
+</head>
+<body>
+<h1>📄 Automated Resume Parser</h1>
+
+<div class="card">
+  <b>Upload resumes (PDF / DOCX)</b>
+  <div class="row" style="margin-top:8px">
+    <input type="file" id="files" multiple accept=".pdf,.docx">
+    <button onclick="upload()">Parse</button>
+  </div>
+  <small id="status"></small>
+</div>
+
+<div class="card">
+  <b>Search candidates</b>
+  <div class="row" style="margin-top:8px">
+    <input id="q" placeholder="Keyword or name">
+    <input id="skills" placeholder="Skills: python, flask">
+    <button onclick="search()">Search</button>
+  </div>
+</div>
+
+<div id="results"></div>
+
+<script>
+async function upload(){
+  const fd = new FormData();
+  for (const f of document.getElementById('files').files) fd.append('resumes', f);
+  const st = document.getElementById('status'); st.textContent = 'Parsing…';
+  const r = await fetch('/api/upload',{method:'POST',body:fd});
+  const j = await r.json();
+  st.textContent = Array.isArray(j) ? j.map(x=>x.error?`✗ ${x.filename}: ${x.error}`:`✓ ${x.filename}`).join(' | ') : j.error;
+  search();
+}
+async function search(){
+  const p = new URLSearchParams({q:q.value, skills:skills.value});
+  const rows = await (await fetch('/api/candidates?'+p)).json();
+  results.innerHTML = rows.map(c=>`
+    <div class="card"><b>${esc(c.name||'Unknown')}</b><br>
+    <small>${esc(c.email||'')} ${esc(c.phone||'')}</small><br>
+    ${c.skills.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}
+    <ul>${c.education.map(e=>`<li><small>${esc(e)}</small></li>`).join('')}</ul></div>`).join('') || '<small>No matches.</small>';
+}
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+search();
+</script>
+</body>
+</html>
